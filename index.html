@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ойр орчны Сошиал Тоглоом (Demo)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0f15;
+      --card: #111827;
+      --muted: #6b7280;
+      --text: #e5e7eb;
+      --accent: #60a5fa;
+      --good: #34d399;
+      --bad: #f87171;
+      --warn: #fbbf24;
+      --ring: rgba(96,165,250,.35);
+      --shadow: 0 10px 30px rgba(0,0,0,.45);
+      --radius: 18px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0; font-family:Inter,system-ui,Segoe UI,Roboto,Arial; color:var(--text); background: linear-gradient(180deg,#090c12,#0b1220 55%,#0a0f18);
+    }
+    .app{max-width:980px;margin:0 auto;padding:16px 16px 100px}
+    header{position:sticky;top:0;background:rgba(9,12,18,.6);backdrop-filter:blur(10px);z-index:5;border-bottom:1px solid rgba(255,255,255,.06)}
+    .bar{display:flex;align-items:center;gap:12px;padding:14px 10px}
+    .brand{font-weight:700;letter-spacing:.2px}
+    .coin{display:inline-flex;align-items:center;gap:8px;background:rgba(96,165,250,.1);padding:8px 12px;border-radius:999px;border:1px solid rgba(96,165,250,.25)}
+    .chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:#0f172a;border:1px solid rgba(255,255,255,.06);color:#cbd5e1;font-size:12px}
+    .screen{display:none}
+    .screen.active{display:block}
+    .grid{display:grid;gap:14px}
+    .card{background:var(--card);border:1px solid rgba(255,255,255,.06);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
+    .title{font-size:20px;font-weight:700;margin:0 0 8px}
+    .muted{color:var(--muted)}
+    .btn{appearance:none;border:0;background:var(--accent);color:#0b1020;font-weight:700;padding:12px 16px;border-radius:12px;cursor:pointer;transition:transform .06s ease, box-shadow .2s;box-shadow:0 6px 14px var(--ring)}
+    .btn:active{transform:translateY(1px)}
+    .btn.secondary{background:#0b1220;color:#cbd5e1;border:1px solid rgba(255,255,255,.08);box-shadow:none}
+    .btn.ghost{background:transparent;color:#cbd5e1;border:1px dashed rgba(255,255,255,.18);box-shadow:none}
+    .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+    .center{display:flex;align-items:center;justify-content:center}
+    .stack{display:flex;flex-direction:column;gap:12px}
+    .input{width:100%;padding:12px 14px;background:#0b1220;border:1px solid rgba(255,255,255,.08);border-radius:12px;color:#e5e7eb}
+    .list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+    .item{padding:14px;border:1px solid rgba(255,255,255,.06);background:#0c1526;border-radius:14px;display:flex;flex-direction:column;gap:8px}
+    .mini{font-size:12px;color:#a3a3a3}
+    .tabbar{position:fixed;left:0;right:0;bottom:0;padding:8px;background:rgba(9,12,18,.7);backdrop-filter:blur(10px);border-top:1px solid rgba(255,255,255,.08);display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+    .tab{padding:8px;border-radius:12px;border:1px solid rgba(255,255,255,.06);text-align:center;background:#0f172a;color:#cbd5e1;cursor:pointer}
+    .tab.active{background:rgba(96,165,250,.15);border-color:rgba(96,165,250,.35);color:#dbeafe}
+    .pill{background:rgba(255,255,255,.05);padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.08)}
+    .notice{border-left:4px solid var(--warn);padding:10px 12px;background:#1f2937;border-radius:10px}
+    canvas{image-rendering:pixelated}
+    .hidden{display:none}
+  </style>
+  <!-- PeerJS (Cloud PeerServer) for quick P2P data channels -->
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <div class="brand">⚡ Social Nearby Game</div>
+      <div class="chip" id="myNameChip">Нэвтрээгүй</div>
+      <div class="coin" title="Coin баланс">
+        <span>🪙</span>
+        <strong id="coinBalance">0</strong>
+      </div>
+      <span class="pill" id="statusPill">Idle</span>
+    </div>
+  </header>
+  <div class="app">
+
+    <!-- Home -->
+    <section id="home" class="screen active">
+      <div class="grid">
+        <div class="card">
+          <h3 class="title">Нүүр хуудас</h3>
+          <p class="muted">5 метрийн радиуст ойр тоглогчдыг илрүүлэх <em>(туршилтын загвар)</em>. Жинхэнэ дөхөлтийг <b>GPS</b>-ийн өндөр нарийвчлал + P2P солилцсон байршлаар шалгана. Дэмжигдэхгүй тохиолдолд <b>Room Code</b> ашиглана.</p>
+          <div class="row">
+            <button class="btn" id="btnScan">🛰️ Ойр орчмын тоглогч хайх</button>
+            <button class="btn secondary" id="btnNotif">🔔 Мэдэгдэл зөвшөөрөх</button>
+          </div>
+          <div class="notice" style="margin-top:12px">
+            <div><b>Анхаар:</b> Жинхэнэ 5м дөхөлт хийхэд мобайл браузерын эрхүүд чухал. Энэ демо-гэрээсээ туршихад <i>Room Code</i> ашиглаарай.</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <input id="nameInput" class="input" placeholder="Таны нэр (жишээ: Mosez)"/>
+            <input id="roomInput" class="input" placeholder="Room Code (жишээ: cafe-1)"/>
+            <button class="btn" id="btnConnect">🔗 Холбогдох</button>
+          </div>
+          <p class="mini">Хоёр төхөөрөмж ижил Room Code оруулбал хоорондоо холбогдоно. Холбогдсоны дараа GPS-ээ солилцож 5м дотор эсэхийг шалгана.</p>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <button class="btn" onclick="nav('match')">⚔️ Match дэлгэц рүү</button>
+            <button class="btn secondary" onclick="nav('profile')">👤 Профайл руу</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Match -->
+    <section id="match" class="screen">
+      <div class="grid">
+        <div class="card">
+          <h3 class="title">Match</h3>
+          <div class="row">
+            <div class="pill" id="opponentInfo">Өрсөлдөгч: -</div>
+            <div class="pill">Таны coin: <b id="meCoins">0</b></div>
+            <div class="pill">Түүний coin: <b id="themCoins">0</b></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <input id="betInput" class="input" type="number" min="1" value="10" />
+            <button class="btn" id="btnPlaceBet">💰 Бооцоо тавих</button>
+            <div class="pill" id="betStatus">Бооцоо: -</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4 class="title">Тоглоом сонгох</h4>
+          <div class="list" id="gameList"></div>
+          <p class="mini">Demo-д 5 hyper‑casual тоглоом суулгасан. Бүтэц нь өргөтгөх боломжтой (1000+ хүртэл). Сонгосон тоглоом data channel-аар синхрон хуваалцагдана.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game -->
+    <section id="game" class="screen">
+      <div class="grid">
+        <div class="card" id="gameContainer">
+          <h3 class="title">Тоглоом</h3>
+          <div id="gameMount" class="stack"></div>
+          <div class="row">
+            <button class="btn secondary" onclick="endGame('abandon')">⏹️ Дуусгах</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Result -->
+    <section id="result" class="screen">
+      <div class="grid">
+        <div class="card center" style="min-height:220px;flex-direction:column;gap:10px">
+          <div id="resultTitle" style="font-size:28px;font-weight:800"></div>
+          <div id="resultDetail" class="muted"></div>
+          <div class="row">
+            <button class="btn" onclick="rematch()">🔁 Дахин тоглох</button>
+            <button class="btn secondary" onclick="nav('home')">🏠 Нүүр</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Profile -->
+    <section id="profile" class="screen">
+      <div class="grid">
+        <div class="card">
+          <h3 class="title">Профайл</h3>
+          <div class="row">
+            <div class="pill">👤 <b id="profName">-</b></div>
+            <div class="pill">🪙 <b id="profCoins">0</b></div>
+            <div class="pill">🏆 Rank: <b id="profRank">—</b></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h4 class="title">Leaderboard (Local)</h4>
+          <div id="leaderboard" class="stack"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <nav class="tabbar">
+    <div class="tab active" data-tab="home" onclick="nav('home')">🏠 Нүүр</div>
+    <div class="tab" data-tab="match" onclick="nav('match')">⚔️ Match</div>
+    <div class="tab" data-tab="game" onclick="nav('game')">🎮 Game</div>
+    <div class="tab" data-tab="result" onclick="nav('result')">✅ Үр дүн</div>
+    <div class="tab" data-tab="profile" onclick="nav('profile')">👤 Профайл</div>
+  </nav>
+
+  <script>
+    // ------------------------- State & Storage -------------------------
+    const S = {
+      me: { id: null, name: localStorage.getItem('sg_name') || `Player-${Math.floor(Math.random()*9999)}`, coins: +(localStorage.getItem('sg_coins')||200) },
+      them: { id: null, name: null, coins: 0 },
+      room: null,
+      bet: { me: 0, them: 0 },
+      peer: null, conn: null,
+      game: { key:null, api:null, host:false },
+      geo: { lat:null, lon:null, acc:null },
+    };
+
+    function saveProfile(){
+      localStorage.setItem('sg_name', S.me.name);
+      localStorage.setItem('sg_coins', String(S.me.coins));
+      renderHeader();
+    }
+
+    function renderHeader(){
+      document.getElementById('myNameChip').textContent = S.me.name;
+      document.getElementById('coinBalance').textContent = S.me.coins;
+      document.getElementById('meCoins').textContent = S.me.coins;
+      document.getElementById('profName').textContent = S.me.name;
+      document.getElementById('profCoins').textContent = S.me.coins;
+      updateRank();
+    }
+
+    function updateRank(){
+      const coins = S.me.coins;
+      let rank = 'Bronze';
+      if (coins >= 500) rank = 'Silver';
+      if (coins >= 1500) rank = 'Gold';
+      if (coins >= 4000) rank = 'Diamond';
+      document.getElementById('profRank').textContent = rank;
+    }
+
+    function nav(id){
+      document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.querySelectorAll('.tab').forEach(t=>{
+        t.classList.toggle('active', t.dataset.tab===id);
+      })
+    }
+
+    function setStatus(msg){
+      document.getElementById('statusPill').textContent = msg;
+    }
+
+    // ------------------------- Notifications -------------------------
+    document.getElementById('btnNotif').onclick = async () => {
+      try{ const p = await Notification.requestPermission(); alert('Permission: '+p); }catch(e){ alert(e.message) }
+    };
+
+    function notify(title, body){
+      if (Notification?.permission==='granted') new Notification(title, { body });
+    }
+
+    // ------------------------- Geolocation helper -------------------------
+    async function getPrecisePosition(){
+      return new Promise((res,rej)=>{
+        if(!navigator.geolocation) return rej(new Error('Geolocation not supported'));
+        navigator.geolocation.getCurrentPosition(
+          pos=>{
+            const {latitude:lat, longitude:lon, accuracy:acc} = pos.coords;
+            S.geo = { lat, lon, acc };
+            res(S.geo);
+          },
+          err=>rej(err),
+          { enableHighAccuracy:true, maximumAge:1000, timeout:8000 }
+        );
+      });
+    }
+
+    function haversine(a,b){
+      const R=6371000; // meters
+      const toRad = x=>x*Math.PI/180;
+      const dLat=toRad(b.lat-a.lat), dLon=toRad(b.lon-a.lon);
+      const lat1=toRad(a.lat), lat2=toRad(b.lat);
+      const h=Math.sin(dLat/2)**2 + Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+      return 2*R*Math.asin(Math.sqrt(h));
+    }
+
+    // ------------------------- Peer (P2P) via PeerJS -------------------------
+    function setupPeer(){
+      if(S.peer) return;
+      S.peer = new Peer(undefined, { debug: 1 }); // cloud PeerServer
+      S.peer.on('open', id=>{ S.me.id = id; console.log('Peer open', id); });
+      S.peer.on('error', err=>{ console.error(err); alert('Peer error: '+err); });
+    }
+
+    // Host or Join using a shared room code. One side acts as host.
+    async function connectRoom(room){
+      setupPeer();
+      S.room = room;
+      const hostId = `sg-${room}`;
+      // Try to become host by creating a connection listener
+      S.peer.on('connection', c=>{
+        if(c.label!==room) return; // ignore other labels
+        bindConn(c, /*amHost*/true);
+      });
+      // Try connecting to host (if exists)
+      const tryJoin = () => {
+        if(!S.peer?.open) return setTimeout(tryJoin, 500);
+        const c = S.peer.connect(hostId, { label: room, reliable: true });
+        c.on('open', ()=> bindConn(c, /*amHost*/false));
+        c.on('error', e=>console.log('connect error', e));
+      };
+      // Register as host identity
+      S.peer.on('open', ()=>{
+        // Establish an alias so others can dial us by known id
+        try{ S.peer._id = hostId; }catch{}
+      });
+      tryJoin();
+    }
+
+    function bindConn(c, amHost){
+      S.conn = c; S.game.host = amHost; setStatus(amHost? 'Host' : 'Client');
+      c.on('data', onData);
+      c.on('close', ()=>{ setStatus('Disconnected'); S.them = {id:null,name:null,coins:0}; renderMatch(); });
+      // handshake
+      getPrecisePosition().catch(()=>({})).finally(()=>{
+        send('hello',{ name:S.me.name, coins:S.me.coins, geo:S.geo });
+      });
+    }
+
+    function send(type,payload){
+      if(!S.conn||S.conn.open!==true) return;
+      S.conn.send({type,payload});
+    }
+
+    function onData(msg){
+      const {type,payload} = msg||{};
+      if(type==='hello'){
+        S.them.name = payload.name; S.them.coins = payload.coins; S.them.id = 'peer';
+        renderMatch();
+        // Compare proximity (if both shared geo)
+        if(payload.geo?.lat && S.geo?.lat){
+          const d = haversine(S.geo, payload.geo);
+          if(d<=5){
+            notify('Ойр тоглогч илэрлээ', `${payload.name} танд ойртлоо (~${d.toFixed(1)}м)`);
+            setStatus('Nearby ✅');
+          } else {
+            setStatus(`Distance ~${d.toFixed(1)}м`);
+          }
+        }
+      }
+      if(type==='bet'){
+        S.bet.them = payload.amount; updateBetStatus();
+      }
+      if(type==='game-select'){
+        startGame(payload.key, /*remote*/true);
+      }
+      if(type==='game-event'){
+        S.game?.api?.onRemote?.(payload);
+      }
+      if(type==='result'){
+        handleGameResult(payload.winner);
+      }
+      renderMatch();
+    }
+
+    // ------------------------- UI: Home actions -------------------------
+    document.getElementById('btnScan').onclick = async ()=>{
+      try{
+        await getPrecisePosition();
+        setStatus('GPS OK');
+        alert(`Таны байрлал: ${S.geo.lat.toFixed(6)}, ${S.geo.lon.toFixed(6)} (±${Math.round(S.geo.acc||0)}м)`);
+      }catch(e){ alert('GPS алдаа: '+e.message) }
+    };
+
+    document.getElementById('btnConnect').onclick = async ()=>{
+      const name = document.getElementById('nameInput').value.trim() || S.me.name;
+      const room = document.getElementById('roomInput').value.trim();
+      if(!room) return alert('Room Code оруулна уу');
+      S.me.name = name; saveProfile();
+      connectRoom(room);
+      nav('match');
+    };
+
+    // ------------------------- Match screen logic -------------------------
+    document.getElementById('btnPlaceBet').onclick = ()=>{
+      const amt = Math.max(1, Math.floor(+document.getElementById('betInput').value || 0));
+      if(amt > S.me.coins) return alert('Таны coin хүрэлцэхгүй');
+      S.bet.me = amt; updateBetStatus(); send('bet',{amount:amt});
+    };
+
+    function updateBetStatus(){
+      const el = document.getElementById('betStatus');
+      const me = S.bet.me || 0, th = S.bet.them || 0;
+      el.textContent = `Бооцоо: Та ${me} • Тэр ${th}`;
+      if(me>0 && th>0){ el.textContent += ' ✅ Ready'}
+    }
+
+    function renderMatch(){
+      document.getElementById('opponentInfo').textContent = 'Өрсөлдөгч: '+(S.them.name||'-');
+      document.getElementById('meCoins').textContent = S.me.coins;
+      document.getElementById('themCoins').textContent = S.them.coins||0;
+    }
+
+    // ------------------------- Mini‑games registry -------------------------
+    const Games = {
+      // 1) Rock-Paper-Scissors
+      rps: {
+        name:'Чулуу-Цаас-Хайч', icon:'✌️',
+        mount(el){
+          el.innerHTML = `<div class="stack"><div>Сонголтоо хийнэ үү:</div>
+            <div class="row">
+              <button class="btn" data-m="rock">🥌 Чулуу</button>
+              <button class="btn" data-m="paper">📄 Цаас</button>
+              <button class="btn" data-m="scissors">✂️ Хайч</button>
+            </div>
+            <div id="rpsStat" class="muted mini"></div>
+          </div>`;
+          const pick = (m)=>{
+            this.choice = m;
+            send('game-event',{type:'rps-pick', m});
+            update();
+          };
+          el.querySelectorAll('button[data-m]').forEach(b=>b.onclick=()=>pick(b.dataset.m));
+          const update = ()=>{
+            const st = el.querySelector('#rpsStat');
+            st.textContent = `Таны сонголт: ${this.choice||'-'} | Түүний: ${this.them||'-'}`;
+            if(this.choice && this.them){
+              const winner = decideRPS(this.choice, this.them);
+              endGame(winner);
+            }
+          };
+          this.onRemote = (p)=>{ if(p.type==='rps-pick'){ this.them = p.m; update(); } };
+        }
+      },
+      // 2) Tic‑Tac‑Toe
+      ttt: {
+        name:'Tic‑Tac‑Toe', icon:'❌',
+        mount(el){
+          const board = Array(9).fill('');
+          let myMark = S.game.host? 'X':'O';
+          let turn = 'X';
+          el.innerHTML = `<div class="stack"><div class="mini">Таны тэмдэг: <b>${myMark}</b>. Эхлэх нь X.</div>
+            <div id="grid" style="display:grid;grid-template-columns:repeat(3,80px);gap:8px;justify-content:center"></div>
+            <div id="msg" class="mini center"></div></div>`;
+          const g = el.querySelector('#grid');
+          for(let i=0;i<9;i++){
+            const btn=document.createElement('button');
+            btn.className='btn secondary'; btn.style.width='80px'; btn.style.height='80px'; btn.style.fontSize='28px';
+            btn.onclick=()=>{
+              if(board[i]||turn!==myMark) return;
+              board[i]=myMark; render();
+              send('game-event',{type:'ttt',i,mark:myMark});
+              const w = checkTTT(board); if(w){ endGame(w==='draw'? 'draw' : (w===myMark? 'me' : 'them')); return; }
+              turn = myMark==='X'?'O':'X';
+            };
+            g.appendChild(btn);
+          }
+          function render(){
+            g.querySelectorAll('button').forEach((b,idx)=>{ b.textContent = board[idx]; });
+            el.querySelector('#msg').textContent = 'Ээлж: '+turn;
+          }
+          render();
+          this.onRemote = (p)=>{
+            if(p.type==='ttt'){
+              board[p.i]=p.mark; turn = p.mark==='X'?'O':'X';
+              const w = checkTTT(board); if(w){ endGame(w==='draw'? 'draw' : (w===myMark? 'them' : 'me')); return; }
+              render();
+            }
+          }
+        }
+      },
+      // 3) Pong (very simple, shared ball through host)
+      pong: {
+        name:'Pong', icon:'🏓',
+        mount(el){
+          el.innerHTML = `<canvas id="pg" width="480" height="260" style="width:100%;max-width:640px;border-radius:12px;border:1px solid rgba(255,255,255,.08)"></canvas><div class="mini">W/S (эсвэл дээш/доош) ашиглана. Host тал бөмбөгийг тооцоолж синк хийнэ.</div>`;
+          const cv = el.querySelector('#pg'); const cx = cv.getContext('2d');
+          let p1=100,p2=100, by=130, bx=240, vx=2.2, vy=1.7;
+          const ph=60, pw=8, bw=8, bh=8;
+          const keys={};
+          onkeydown=e=>{ if(['w','s','ArrowUp','ArrowDown'].includes(e.key)) keys[e.key]=true };
+          onkeyup=e=>{ if(['w','s','ArrowUp','ArrowDown'].includes(e.key)) keys[e.key]=false };
+          function step(){
+            // Control
+            if(S.game.host){
+              if(keys['w']||keys['ArrowUp']) p1-=3;
+              if(keys['s']||keys['ArrowDown']) p1+=3;
+              p1=Math.max(0,Math.min(cv.height-ph,p1));
+              // auto for p2
+              p2 += Math.sign(by - p2 - ph/2)*2.2;
+              p2=Math.max(0,Math.min(cv.height-ph,p2));
+              // ball
+              bx+=vx; by+=vy;
+              if(by<0||by>cv.height-bh) vy*=-1;
+              if(bx<16 && by>p1 && by<p1+ph) { vx*=-1; bx=16; }
+              if(bx>cv.width-16-bw && by>p2 && by<p2+ph) { vx*=-1; bx=cv.width-16-bw; }
+              if(bx<0){ send('result',{winner:'them'}); endGame('them'); return; }
+              if(bx>cv.width){ send('result',{winner:'me'}); endGame('me'); return; }
+              send('game-event',{type:'pong',p1,p2,bx,by});
+            } else {
+              if(keys['w']||keys['ArrowUp']) p2-=3;
+              if(keys['s']||keys['ArrowDown']) p2+=3;
+              p2=Math.max(0,Math.min(cv.height-ph,p2));
+              send('game-event',{type:'pong-p2',p2});
+            }
+            draw(); requestAnimationFrame(step);
+          }
+          function draw(){
+            cx.fillStyle='#0b1220'; cx.fillRect(0,0,cv.width,cv.height);
+            cx.fillStyle='#9ca3af';
+            cx.fillRect(8,p1, pw, ph); // left
+            cx.fillRect(cv.width-16,p2, pw, ph); // right
+            cx.fillRect(bx,by,bw,bh);
+          }
+          draw(); requestAnimationFrame(step);
+          this.onRemote = (p)=>{
+            if(p.type==='pong') { ({p1,p2,bx,by}=p); }
+            if(p.type==='pong-p2' && S.game.host){ p2 = p.p2 }
+          }
+        }
+      },
+      // 4) Хурдны сорилт (Tap‑race)
+      taprace: {
+        name:'Хурдны сорилт', icon:'⚡',
+        mount(el){
+          let my=0, th=0, time=5000, end=false;
+          el.innerHTML = `<div class="stack center"><div>5 секундэд хэд товшино вэ?</div>
+            <button class="btn" id="tapBtn" style="font-size:22px">Товших</button>
+            <div class="row"><div class="pill">Та: <b id="my">0</b></div><div class="pill">Тэр: <b id="th">0</b></div><div class="pill">⏱️ <b id="tm">5.0</b>s</div></div></div>`;
+          const tick = setInterval(()=>{
+            time-=100; document.getElementById('tm').textContent=(time/1000).toFixed(1);
+            if(time<=0&&!end){
+              end=true; clearInterval(tick);
+              const winner = my===th? 'draw' : (my>th? 'me':'them');
+              send('result',{winner}); endGame(winner);
+            }
+          },100);
+          el.querySelector('#tapBtn').onclick=()=>{ my++; document.getElementById('my').textContent=my; send('game-event',{type:'tap',my}); };
+          this.onRemote=(p)=>{ if(p.type==='tap'){ th=p.my; document.getElementById('th').textContent=th; } };
+        }
+      },
+      // 5) Асуулт‑Хариулт (true/false)
+      quiz: {
+        name:'Асуулт‑Хариулт', icon:'❓',
+        mount(el){
+          const qs = [
+            {q:'Тэнгэр цэнхэр өнгөтэй.', a:true},
+            {q:'2 + 2 = 5', a:false},
+            {q:'Монголын нийслэл — Улаанбаатар.', a:true},
+            {q:'Пи тоо 3.14‑өөс бага.', a:false},
+          ];
+          let i=0, my=0, th=0;
+          function show(){
+            const cur = qs[i]; if(!cur){
+              const winner = my===th? 'draw' : (my>th? 'me':'them');
+              send('result',{winner}); endGame(winner); return;
+            }
+            el.innerHTML = `<div class="stack center"><div style="font-size:18px;text-align:center">${cur.q}</div>
+              <div class="row"><button class="btn" id="t">Үнэн</button><button class="btn secondary" id="f">Худал</button></div>
+              <div class="row"><div class="pill">Та: ${my}</div><div class="pill">Тэр: ${th}</div></div></div>`;
+            el.querySelector('#t').onclick=()=>ans(true);
+            el.querySelector('#f').onclick=()=>ans(false);
+          }
+          function ans(v){ const cur=qs[i]; const ok = v===cur.a; if(ok) my++; send('game-event',{type:'quiz',ok}); i++; show(); }
+          this.onRemote=(p)=>{ if(p.type==='quiz'){ if(p.ok) th++; }}
+          show();
+        }
+      }
+    };
+
+    function decideRPS(a,b){
+      if(a===b) return 'draw';
+      if((a==='rock'&&b==='scissors')||(a==='paper'&&b==='rock')||(a==='scissors'&&b==='paper')) return 'me';
+      return 'them';
+    }
+    function checkTTT(b){
+      const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+      for(const [a,b2,c] of L){ if(b[a]&&b[a]===b[b2]&&b[a]===b[c]) return b[a]; }
+      return b.every(Boolean)? 'draw': null;
+    }
+
+    // Populate game list
+    const gameList = document.getElementById('gameList');
+    Object.entries(Games).forEach(([key,g])=>{
+      const div = document.createElement('div');
+      div.className = 'item';
+      div.innerHTML = `<div style="font-weight:700">${g.icon} ${g.name}</div><button class="btn" data-key="${key}">Тоглох</button>`;
+      div.querySelector('button').onclick = ()=>{
+        if(!S.bet.me || !S.bet.them) return alert('Хоёр тал бооцоогоо тавина уу');
+        send('game-select',{key});
+        startGame(key, /*remote*/false);
+      }
+      gameList.appendChild(div);
+    });
+
+    function startGame(key, remote){
+      S.game.key = key; S.game.api = Object.create(Games[key]);
+      nav('game');
+      const mount = document.getElementById('gameMount');
+      mount.innerHTML = '';
+      S.game.api.mount(mount);
+      if(!remote) setStatus('Game started');
+    }
+
+    function handleGameResult(winner){
+      // winner: 'me' | 'them' | 'draw'
+      const pot = (S.bet.me||0) + (S.bet.them||0);
+      let deltaMe = 0;
+      if(winner==='me'){ deltaMe = pot; }
+      else if(winner==='them'){ deltaMe = - (S.bet.me||0); }
+      else { deltaMe = 0; }
+      S.me.coins = Math.max(0, S.me.coins + deltaMe);
+      saveProfile();
+      const title = winner==='draw'? 'Тэнцэв' : (winner==='me'?'Та яллаа! 🏆':'Та ялагдлаа 😿');
+      const detail = `Пот: ${pot} | Таны өөрчлөлт: ${deltaMe>0? '+'+deltaMe: deltaMe}`;
+      document.getElementById('resultTitle').textContent = title;
+      document.getElementById('resultDetail').textContent = detail;
+      nav('result');
+      updateLeaderboard(winner);
+      // reset bet
+      S.bet.me = 0; S.bet.them = 0; updateBetStatus();
+    }
+
+    function endGame(winner){
+      if(winner==='abandon') { nav('match'); return; }
+      send('result',{winner});
+      handleGameResult(winner);
+    }
+
+    function rematch(){ nav('match'); }
+
+    // ------------------------- Leaderboard (local only) -------------------------
+    function updateLeaderboard(winner){
+      const lb = JSON.parse(localStorage.getItem('sg_lb')||'[]');
+      lb.push({ name:S.me.name, coins:S.me.coins, when:Date.now(), result:winner });
+      localStorage.setItem('sg_lb', JSON.stringify(lb.slice(-25)));
+      renderLeaderboard();
+    }
+
+    function renderLeaderboard(){
+      const box = document.getElementById('leaderboard');
+      box.innerHTML = '';
+      const lb = (JSON.parse(localStorage.getItem('sg_lb')||'[]')).slice().reverse();
+      if(lb.length===0){ box.innerHTML = '<div class="muted">Мэдээлэл алга</div>'; return; }
+      lb.forEach((r,i)=>{
+        const d = new Date(r.when);
+        const row = document.createElement('div');
+        row.className='row';
+        row.innerHTML = `<div class="pill">#${i+1}</div>
+          <div class="pill">👤 ${r.name}</div>
+          <div class="pill">🪙 ${r.coins}</div>
+          <div class="pill">${new Intl.DateTimeFormat('mn-MN',{hour:'2-digit',minute:'2-digit',month:'2-digit',day:'2-digit'}).format(d)}</div>
+          <div class="pill">${r.result}</div>`;
+        box.appendChild(row);
+      })
+    }
+
+    // ------------------------- Init -------------------------
+    (function init(){
+      renderHeader();
+      renderLeaderboard();
+      document.getElementById('nameInput').value = S.me.name;
+    })();
+  </script>
+</body>
+</html>
